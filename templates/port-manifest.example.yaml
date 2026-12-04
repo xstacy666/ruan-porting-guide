@@ -1,0 +1,93 @@
+# Copy to work/manifest.yaml and fill every field.
+port:
+  id: "YYYYMMDD-donor-to-ruan"
+  created_utc: "YYYY-MM-DDTHH:MM:SSZ"
+  operator: "human-or-ai"
+  status: "planning"   # planning|building|flashing|validating|done|blocked
+
+target:
+  device: "ruan"       # ruan|dizi
+  android_base: "Android 15/16..."
+  kernel: "5.10.x"
+  baseline_package: "name-or-hash"
+  board_super_partition_size: 9126805504
+
+donor:
+  name: ""
+  version: ""
+  android_version: ""
+  android_sdk: 0
+  build_fingerprint: ""
+  device_model: ""
+  device_codename: ""
+  device_class: "phone"   # phone|tablet|other
+  architecture: "arm64"
+  package_format: "payload" # payload|super|split-images|gsi
+  source_hashes:
+    - file: "payload.bin"
+      sha256: ""
+
+compatibility:
+  G1_architecture: "PASS"   # PASS|WARN|FAIL
+  G2_device_class: "WARN"
+  G3_vintf_api: "WARN"
+  G4_kernel_gki: "PASS"
+  G5_partition_layout: "PASS"
+  G6_filesystem: "PASS"
+  G7_vendor_dependence: "WARN"
+  G8_boot_chain: "PASS"
+  G9_selinux: "WARN"
+  G10_userdata_encryption: "PASS"
+  decision: "GO"            # GO|NO-GO|DEMO-ONLY
+  notes: ""
+
+strategy:
+  mode: "S1-system-side-ux" # S1-system-side-ux|S2-gsi-like|S3-full-donor
+  keep_from_device:
+    - boot.img
+    - vendor_boot.img
+    - dtbo.img
+    - vbmeta.img
+    - vbmeta_system.img
+    - vendor
+    - vendor_dlkm
+    - odm
+  take_from_donor:
+    - system
+    - system_ext
+    - product
+  prune_or_disable:
+    - ""
+
+patches:
+  - id: "P-001"
+    symptom: ""
+    root_cause: ""
+    files:
+      - ""
+    validation: "B01"
+    status: "planned"
+
+build:
+  work_dir: "work"
+  out_dir: "work/out"
+  commands: []
+  output_hashes: []
+
+flash:
+  human_only: true
+  plan_script: "flash_plan.bat"
+  used_fastbootd_for_super: false
+  clean_flash: false
+  logs:
+    - "logs/flash_log.txt"
+
+validation:
+  matrix: "docs/VALIDATION_MATRIX.md"
+  overall: "NOT READY"
+  known_bugs: []
+
+release:
+  version: ""
+  sha256sums: "out/SHA256SUMS"
+  notes: ""

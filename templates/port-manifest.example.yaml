@@ -8,9 +8,18 @@ port:
 target:
   device: "ruan"       # ruan|dizi
   android_base: "Android 15/16..."
-  kernel: "5.10.x"
+  kernel: "5.10.x"     # 5.10 stock/caramel or 6.6.57 reference
+  kernel_choice: "5.10-stock" # 5.10-stock|5.10-caramel|6.6-reference|6.6-toffee
   baseline_package: "name-or-hash"
   board_super_partition_size: 9126805504
+  dynamic_partitions_size: 9122611200
+
+reference_sources:
+  device_tree: "https://github.com/noble6/device_xiaomi_ruan-6.6@<commit>"
+  kernel: "https://github.com/noble6/kernel_xiaomi_ruan-6.6@<commit>"
+  kernel_prebuilt: "https://github.com/noble6/device_xiaomi_ruan-kernel-6.6@<commit>"
+  vendor: "https://github.com/noble6/vendor_xiaomi_ruan-6.6@<commit>"
+  optional_perf: "https://github.com/noble6/strand@<commit>"
 
 donor:
   name: ""

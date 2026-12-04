@@ -5,10 +5,13 @@ Universal cross-ROM porting guide for:
 - **Xiaomi Redmi Pad Pro 5G** (`ruan`)
 - **Xiaomi POCO Pad** / Redmi Pad Pro Wi-Fi (`dizi`)
 - Platform: **Qualcomm SM7435-AB "parrot" (Snapdragon 7s Gen 2)**
-- Kernel base: **GKI 5.10 (android12)**
+- Kernel options: **GKI 5.10** (stock baseline / caramel) or **Linux 6.6.57** (ruan 6.6 tree)
 - Partitioning: **Virtual A/B + retrofit dynamic partitions (`super`)**
 - Logical partitions: **EROFS** (`lz4hc`) — do not convert to ext4
 - Userdata: **F2FS** with metadata encryption flags
+
+Known-good reference trees, kernels, vendor blobs, and performance layer are
+catalogued in [`docs/SOURCES.md`](docs/SOURCES.md).
 
 This is a **donor-agnostic** bring-up playbook. Feed it any OEM Android ROM (ColorOS/OxygenOS, HyperOS/MIUI, One UI, Pixel/AOSP/GSI, Nothing OS, etc.) and it defines how to decide feasibility, assemble images, flash safely, debug, and validate a **quiet, bootable, fixed ROM** for `ruan`/`dizi`.
 
@@ -35,6 +38,7 @@ A port is done only when all of these are true:
 │   ├── UNIVERSAL_PORTING_GUIDE.md  # end-to-end workflow overview
 │   ├── DEVICE_PROFILE.md           # ruan/dizi hardware/partition truth
 │   ├── DONOR_COMPATIBILITY.md      # score any OEM ROM before porting
+│   ├── SOURCES.md                  # known-good ruan trees/kernels/vendor/strand
 │   ├── SECURITY_AND_SANITIZATION.md # public-repo safety rules
 │   ├── KNOWN_FIXES_RUAN.md         # sanitized ruan/dizi fix patterns
 │   ├── RUAN_CASE_STUDY.md          # sanitized real bring-up case study
@@ -87,16 +91,32 @@ An AI agent using this repo must:
 
 1. [`docs/DEVICE_PROFILE.md`](docs/DEVICE_PROFILE.md)
 2. [`docs/DONOR_COMPATIBILITY.md`](docs/DONOR_COMPATIBILITY.md)
-3. [`docs/AI_AGENT_RUNBOOK.md`](docs/AI_AGENT_RUNBOOK.md)
-4. [`docs/EXTRACTION_AND_TREES.md`](docs/EXTRACTION_AND_TREES.md)
-5. [`docs/IMAGE_PACKAGING.md`](docs/IMAGE_PACKAGING.md)
-6. [`docs/FLASHING_AND_RECOVERY.md`](docs/FLASHING_AND_RECOVERY.md)
-7. [`docs/DEBUGGING_PLAYBOOK.md`](docs/DEBUGGING_PLAYBOOK.md)
-8. [`docs/SUBSYSTEM_BRINGUP.md`](docs/SUBSYSTEM_BRINGUP.md)
-9. [`docs/VALIDATION_MATRIX.md`](docs/VALIDATION_MATRIX.md)
-10. [`docs/CHECKLIST.md`](docs/CHECKLIST.md)
+3. [`docs/SOURCES.md`](docs/SOURCES.md)
+4. [`docs/AI_AGENT_RUNBOOK.md`](docs/AI_AGENT_RUNBOOK.md)
+5. [`docs/EXTRACTION_AND_TREES.md`](docs/EXTRACTION_AND_TREES.md)
+6. [`docs/IMAGE_PACKAGING.md`](docs/IMAGE_PACKAGING.md)
+7. [`docs/FLASHING_AND_RECOVERY.md`](docs/FLASHING_AND_RECOVERY.md)
+8. [`docs/DEBUGGING_PLAYBOOK.md`](docs/DEBUGGING_PLAYBOOK.md)
+9. [`docs/SUBSYSTEM_BRINGUP.md`](docs/SUBSYSTEM_BRINGUP.md)
+10. [`docs/VALIDATION_MATRIX.md`](docs/VALIDATION_MATRIX.md)
+11. [`docs/CHECKLIST.md`](docs/CHECKLIST.md)
 
 Also read: [`docs/SECURITY_AND_SANITIZATION.md`](docs/SECURITY_AND_SANITIZATION.md), [`docs/KNOWN_FIXES_RUAN.md`](docs/KNOWN_FIXES_RUAN.md), [`docs/RUAN_CASE_STUDY.md`](docs/RUAN_CASE_STUDY.md).
+
+## Reference sources
+
+This guide is donor-agnostic, but `ruan` has known-good reference implementations:
+
+- Device tree (Linux 6.6, AxionOS): https://github.com/noble6/device_xiaomi_ruan-6.6
+- Kernel 6.6.57: https://github.com/noble6/kernel_xiaomi_ruan-6.6
+- Prebuilt 6.6 kernel parts + stock 5.10 vendor modules: https://github.com/noble6/device_xiaomi_ruan-kernel-6.6
+- Vendor blobs (6.6 builds): https://github.com/noble6/vendor_xiaomi_ruan-6.6
+- Toffee kernel (6.6 + KernelSU Next + SUSFS): https://github.com/noble6/toffee_kernel_xiaomi_ruan
+- Caramel kernel (5.10.269 + KernelSU + SUSFS + BBR): https://github.com/noble6/kernel_xiaomi_ruan_caramel
+- Strand (performance/blur engine): https://github.com/noble6/strand
+
+Read [`docs/SOURCES.md`](docs/SOURCES.md) for what to take from each, and the
+audited state (working SMS/IMS, known DisplayPort limitation, kernel module trick).
 
 ## Safety
 
@@ -104,4 +124,11 @@ Flashing can soft-brick, bootloop, or wipe data. Keep a known-good `boot`, `vend
 
 ## Credits
 
-Consolidated from real ruan/dizi bring-up work (Team Nebula / maintainers / testers). Xiaomi, Qualcomm, and donor OEM components remain the property of their respective owners.
+Consolidated from real ruan/dizi bring-up work (Team Nebula / maintainers / testers).
+
+Reference implementations and kernels by [noble6](https://github.com/noble6):
+
+- `device_xiaomi_ruan-6.6`, `kernel_xiaomi_ruan-6.6`, `device_xiaomi_ruan-kernel-6.6`, `vendor_xiaomi_ruan-6.6`
+- `toffee_kernel_xiaomi_ruan`, `kernel_xiaomi_ruan_caramel`, `strand`
+
+Xiaomi, Qualcomm, and donor OEM components remain the property of their respective owners. Third-party repos keep their own licenses; verify before reuse.

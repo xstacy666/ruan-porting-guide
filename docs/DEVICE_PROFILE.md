@@ -10,10 +10,12 @@ This is the device truth table. When a donor assumption conflicts with this file
 | Codenames | `ruan` (5G/cellular), `dizi` (Wi-Fi) |
 | SoC | Qualcomm SM7435-AB "parrot" (Snapdragon 7s Gen 2) |
 | Android base (stock line) | Android 14 / HyperOS (GKI 5.10) |
-| Kernel | Linux 5.10 GKI (`android12-9` vendor baseline; project kernels vary) |
+| Kernel | Linux 5.10 GKI (`android12-9` vendor baseline) or Linux 6.6.57 (reference 6.6 tree) |
 | Display | 12.1" 2560x1600, 120 Hz class panel |
+| Battery | 10000 mAh, 33 W |
 | Characteristics | `tablet,nosdcard` (no telephony voice/SMS assumptions by default on Wi-Fi SKU) |
 | Boot mode | Virtual A/B, retrofit dynamic partitions |
+| Shipping API level | 31 (per reference device tree) |
 
 ## Partitioning
 
@@ -45,11 +47,79 @@ Do **not** casually flash `modem`, `bluetooth`, `dsp`, `abl`, `xbl`, `tz`, `user
 
 ## Known platform constants
 
+From the reference `device_xiaomi_ruan-6.6` `BoardConfig.mk`:
+
 ```text
-BOARD_SUPER_PARTITION_SIZE = 9126805504  (bytes)
+BOARD_SUPER_PARTITION_SIZE                = 9126805504
+BOARD_QTI_DYNAMIC_PARTITIONS_SIZE         = 9122611200   (super - 4 MiB)
+BOARD_BOOTIMAGE_PARTITION_SIZE            = 134217728
+BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE     = 100663296
+BOARD_DTBOIMG_PARTITION_SIZE              = 25165824
+BOARD_RECOVERYIMAGE_PARTITION_SIZE        = 104857600
+BOARD_BOOT_HEADER_VERSION                 = 4
+BOARD_KERNEL_PAGESIZE                     = 4096
+BOARD_FLASH_BLOCK_SIZE                    = 131072
+TARGET_SCREEN_DENSITY                     = 320
 ```
 
 `sparse super.img` on disk is smaller; raw expanded size must match the board super size.
+
+### A/B partitions
+
+`AB_OTA_PARTITIONS` in the reference tree:
+
+```text
+boot dtbo odm product recovery system system_ext vbmeta vbmeta_system vendor vendor_boot vendor_dlkm
+```
+
+If you change the partition set, update the A/B list, `super` group list, and
+flash plan together.
+
+## Kernel options
+
+Two supported baselines exist. Pick one deliberately and record it.
+
+### 5.10 (stock / caramel)
+
+- Matches the stock vendor layer and module CRC baseline.
+- `kernel_xiaomi_ruan_caramel` is Linux `5.10.269` with KernelSU + SUSFS + BBR,
+  based on Xiaomi `ruan-u-oss`.
+- Lowest-risk choice for a first bring-up.
+
+### 6.6 (reference 6.6 tree)
+
+- `kernel_xiaomi_ruan-6.6` is Linux `6.6.57`, built with `ruan_defconfig`.
+- The device tree still ships **stock 5.10 vendor_dlkm modules**. Vendor init
+  loads them and waits; the kernel cmdline uses:
+
+  ```text
+  module.ignore_loads=1
+  ```
+
+  so those loads succeed without loading anything. Wi-Fi starts when vendor init
+  loads `qca_cld3_qca6750.ko`, so that file must stay present even though the 6.6
+  kernel does not use it.
+- The vendor ramdisk carries no modules in the 6.6 build.
+- The dtb is built from the 6.6 kernel tree; stock board overlays come from the
+  device tree's `prebuilts/dtbo.img`.
+- The 6.6 tree sets `TARGET_KERNEL_VERSION := 5.10` on purpose: the vendor
+  partition is the stock 5.10 userspace, so qcom-caf must build against the
+  sm8450 (5.10) userspace, not sm8450-6.6.
+- `RUAN_PREBUILT_KERNEL=true` uses the prebuilt `Image`/`dtb` from
+  `device_xiaomi_ruan-kernel-6.6` instead of compiling.
+
+Do not mix a 6.6 `Image` with rebuilt 5.10 modules unless you have verified the
+symbol/CRC baseline. Keeping the stock modules plus `module.ignore_loads=1` is
+the proven configuration.
+
+## Boot chain notes
+
+- Boot header version **4**, kernel image name `Image`, ramdisk LZ4.
+- The device tree ships its own `prebuilts/dtbo.img`; the stock `dtbo.img` from
+  the kernel-parts repo is a fallback. Do not use a donor dtbo.
+- Crash logs on the 6.6 kernel go to the `rawdump` minidump partition
+  (`dd if=/dev/block/by-name/rawdump` as root, then decode with
+  `ruan/minidump_kmsg.py`).
 
 ## Filesystems
 

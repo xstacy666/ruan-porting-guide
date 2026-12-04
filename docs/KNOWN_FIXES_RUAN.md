@@ -20,6 +20,22 @@ attrs, first_extent_index, num_extents, group_index = struct.unpack('<IIII', pda
 ```
 Omitting `attributes` shifts all following fields by 4 bytes.
 
+### 6.6 kernel with stock 5.10 vendor modules
+**Symptom if done wrong:** black screen, Wi-Fi missing, or vendor init hangs waiting for modules.
+**Cause:** the 6.6 kernel does not use the stock 5.10 `vendor_dlkm` modules, but vendor init still loads them and waits. Wi-Fi also starts only when vendor init reaches the `qca_cld3_qca6750.ko` load.
+**Fix (proven in the reference 6.6 tree):**
+- keep the stock 5.10 `vendor_dlkm` modules in the image;
+- add `module.ignore_loads=1` to the kernel cmdline so the loads succeed without loading;
+- keep the vendor ramdisk free of modules for the 6.6 kernel;
+- build userspace with `TARGET_KERNEL_VERSION := 5.10` (stock vendor is 5.10 userspace);
+- use the ruan `prebuilts/dtbo.img`.
+
+### Grey screen at Mi logo (6.6 reference)
+**Symptom:** short grey flash at the Mi logo during boot.
+**Status:** known cosmetic issue in the reference 6.6 tree, boot continues.
+**Fix:** none required for function; do not treat as a boot failure until you
+confirm boot actually stops.
+
 ### OrangeFox "Unable to unmap dynamic partitions"
 **Cause:** recovery mapper created duplicate slot suffix mappings; unmap failed.
 **Fix:** do not depend on recovery unmap for formatting. Use direct `make_f2fs` on userdata block from a trusted root shell/recovery environment.
@@ -120,6 +136,28 @@ Modified images may require vbmeta verification disabled per package instruction
 logcat -b all | grep -E "SmsPermissions|SmsDispatchersController|SEND_SMS|SMS_SENT|SmsProvider|ImsSmsDispatcher|SecurityPermission"
 ```
 **Fix rule:** patch the proven framework/provider/routing layer; do not claim fixed until real send/receive passes and logs show success.
+
+**Reference evidence:** the `device_xiaomi_ruan-6.6` project documents SMS, calls,
+and IMS as working on AxionOS 2.9 and crDroid 17. That means the ruan hardware,
+modem, and vendor stack can do SMS. When an OEM port fails, the fault is almost
+always in the ported framework/telephony configuration, not the device. Diff the
+telephony-related config against that tree before patching smali.
+
+### DisplayPort over USB-C
+The reference 6.6 tree lists DisplayPort over USB-C as not working. Do not spend
+bring-up time on it unless the donor explicitly requires it; document it as a
+known limitation.
+
+### Strand / blur / performance layer
+Strand (see [`SOURCES.md`](SOURCES.md)) is optional and post-boot. It requires:
+- `vendor/strand` synced and inherited in the device makefile;
+- `patches/frameworks/native/*` for the blur filter;
+- device SELinux policy for `strandd`;
+- a system_ext compat ignore file declaring `new_objects`;
+- APEX keys generated per ROM tree and backed up.
+
+Without the policy/keys/compat work it will fail to start or update. Never make
+first boot depend on it.
 
 ## Settings / OEM features
 

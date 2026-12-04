@@ -11,15 +11,16 @@ Produce a **quiet, bootable, fixed** ROM for `ruan` (Redmi Pad Pro 5G) or `dizi`
 1. `README.md` — definition of done + hard rules
 2. `docs/DEVICE_PROFILE.md` — device truth
 3. `docs/DONOR_COMPATIBILITY.md` — score the donor (GO/NO-GO)
-4. `docs/AI_AGENT_RUNBOOK.md` — the full state machine
-5. `docs/EXTRACTION_AND_TREES.md`
-6. `docs/IMAGE_PACKAGING.md`
-7. `docs/FLASHING_AND_RECOVERY.md`
-8. `docs/PATCH_RECIPES.md`
-9. `docs/DEBUGGING_PLAYBOOK.md`
-10. `docs/SUBSYSTEM_BRINGUP.md`
-11. `docs/VALIDATION_MATRIX.md`
-12. `docs/CHECKLIST.md`
+4. `docs/SOURCES.md` — known-good ruan trees/kernels/vendor, what to borrow
+5. `docs/AI_AGENT_RUNBOOK.md` — the full state machine
+6. `docs/EXTRACTION_AND_TREES.md`
+7. `docs/IMAGE_PACKAGING.md`
+8. `docs/FLASHING_AND_RECOVERY.md`
+9. `docs/PATCH_RECIPES.md`
+10. `docs/DEBUGGING_PLAYBOOK.md`
+11. `docs/SUBSYSTEM_BRINGUP.md`
+12. `docs/VALIDATION_MATRIX.md`
+13. `docs/CHECKLIST.md`
 
 ## First actions
 

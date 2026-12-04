@@ -8,7 +8,19 @@ This phase turns patched trees into flashable images. Errors here cause "No such
 - correct `file_contexts` per partition
 - device super layout facts from `DEVICE_PROFILE.md` and baseline `lpdump`
 - board super size: `9126805504`
+- dynamic partition size: `9122611200` (super minus 4 MiB)
 - known-good boot chain images (unless rebuilt intentionally)
+
+Reference values from `device_xiaomi_ruan-6.6`:
+
+```text
+logical partitions : product system system_ext odm vendor vendor_dlkm
+filesystem         : erofs for all six
+group              : qti_dynamic_partitions
+boot header        : 4
+kernel image       : Image
+ramdisk            : lz4
+```
 
 ## 2. Build EROFS logical partitions
 
@@ -96,14 +108,16 @@ If rebuilding:
 
 ```sh
 # conceptual; use device-specific mkbootimg args
-mkbootimg --header_version 4 ...
+mkbootimg --header_version 4 --pagesize 4096 ...
 ```
 
 Validate:
-- header version
-- ramdisk present
+- header version 4
+- ramdisk present and LZ4-compressed
 - dtb/boot layout matches device expectation
 - kernel/vendor module CRC compatibility preserved
+- kernel cmdline includes `module.ignore_loads=1` when using the 6.6 kernel
+  with stock 5.10 vendor modules
 
 ## 7. AVB / vbmeta
 

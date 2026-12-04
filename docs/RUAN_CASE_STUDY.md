@@ -101,6 +101,21 @@ No device serials, personal IDs, tokens, private logs, or local paths are includ
 - **Symptom:** default SMS app set, permissions granted, radio in service, but send fails.
 - **Evidence pattern:** `SmsPermissions` rejects caller; provider persistence errors; IMS SMS path may not deliver.
 - **Fix:** debug with full logcat around send; patch proven layer (role/default resolution, permission gate, provider, IMS/CS routing, OEM interceptor). Verify with real send/receive.
+- **Cross-check:** the `device_xiaomi_ruan-6.6` reference project documents SMS,
+  calls, and IMS as working on AxionOS 2.9 and crDroid 17. The hardware supports
+  it; a failing OEM port is a framework/telephony integration problem.
+
+## 16a. Kernel choice and the 6.6 module trick
+
+- **5.10 baseline:** stock or caramel (`5.10.269`) with matching stock
+  `vendor_dlkm` modules. Lowest risk.
+- **6.6 baseline:** `6.6.57` kernel with **stock 5.10 `vendor_dlkm` modules kept**
+  and `module.ignore_loads=1` on the cmdline. Vendor init still loads them; the
+  kernel makes the loads succeed without loading. Keep `qca_cld3_qca6750.ko`
+  present for Wi-Fi init, keep the vendor ramdisk module-free, and build
+  userspace with `TARGET_KERNEL_VERSION := 5.10`.
+- **Known cosmetic issue:** short grey screen at the Mi logo on the 6.6 tree.
+- **Known limitation:** DisplayPort over USB-C not working on the 6.6 tree.
 
 ## 17. Release packaging lessons
 

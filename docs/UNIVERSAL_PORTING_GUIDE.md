@@ -312,20 +312,50 @@ Use either:
 - stock-compatible GKI `Image` and matching vendor modules, or
 - rebuilt kernel using the same symbol baseline as the vendor modules.
 
+Two proven options exist for `ruan` (see [`SOURCES.md`](SOURCES.md)):
+
+1. **5.10 baseline** — stock kernel or the caramel kernel (`5.10.269`), with the
+   matching stock `vendor_dlkm` modules. Lowest risk.
+2. **6.6 baseline** — `kernel_xiaomi_ruan-6.6` (`6.6.57`) with **stock 5.10
+   `vendor_dlkm` modules kept in place** and `module.ignore_loads=1` on the
+   kernel cmdline. Vendor init still loads them; the kernel makes the loads
+   succeed without loading anything. The vendor ramdisk carries no modules.
+   Wi-Fi depends on `qca_cld3_qca6750.ko` being present for vendor init to reach
+   its start point, even though the 6.6 kernel does not use it.
+
+If you use the 6.6 tree, also keep `TARGET_KERNEL_VERSION := 5.10` for the
+userspace build (stock vendor is 5.10 userspace) and let the kernel source
+provide `Image` and `dtb/ruan.dtb`.
+
 ### 8.2 boot / vendor_boot
 
 Do not mix donor boot with ruan vendor_boot unless you know the ramdisk/GKI requirements.
 
 For this device, preserve:
 
-- GKI boot header version expected by the device
-- ramdisk format
-- kernel cmdline required for fstab/dm-verity/slot
-- vendor_boot ramdisk modules and firmware loaders
+- boot header version **4**, kernel image name `Image`, LZ4 ramdisk
+- kernel cmdline required for fstab/dm-verity/slot (including
+  `module.ignore_loads=1` on the 6.6 configuration)
+- vendor_boot ramdisk modules and firmware loaders (none for the 6.6 kernel)
+- `BOARD_INCLUDE_DTB_IN_BOOTIMG` behavior from the reference tree
 
 ### 8.3 DTBO
 
 Keep device DTBO unless donor is from the same board/platform. Donor DTBO can disable panel/touch/camera nodes or declare nonexistent hardware.
+
+The reference 6.6 device tree ships its own `prebuilts/dtbo.img` because a dizi
+ROM's ruan entry lacked camera nodes. Use the ruan dtbo, not a dizi or donor one.
+
+### 8.4 Crash logs on 6.6
+
+The 6.6 kernel saves its log in the `rawdump` minidump. Read it as root:
+
+```sh
+dd if=/dev/block/by-name/rawdump of=/tmp/rawdump.bin
+```
+
+Then decode with `ruan/minidump_kmsg.py` from the kernel tree. This is often the
+only evidence available when the device resets before adb starts.
 
 ---
 

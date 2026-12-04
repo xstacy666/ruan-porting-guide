@@ -119,6 +119,24 @@ Collect from baseline:
 
 **Gate D:** baseline inventory committed to workspace notes.
 
+### Phase D2 — REFERENCE DIFF
+
+Before planning, compare the baseline/donor against the known-good reference
+trees in [`SOURCES.md`](SOURCES.md):
+
+- `device_xiaomi_ruan-6.6` / `BoardConfig.mk`: partition sizes, EROFS, header v4,
+  cmdline, `AB_OTA_PARTITIONS`, dynamic group.
+- `device_xiaomi_ruan-6.6` / `configs/audio`, `configs/hidl`: audio and VINTF.
+- `device_xiaomi_ruan-6.6` / `manifest/ruan.xml`: exact project set.
+- `device_xiaomi_ruan-kernel-6.6`: prebuilt Image/dtb + stock 5.10 modules.
+- `vendor_xiaomi_ruan-6.6`: matching vendor blobs.
+- `strand`: optional performance layer; integrate only after boot.
+
+Record differences that could explain boot/hardware failures. Do not copy a
+reference tree over a donor blindly; use it as evidence.
+
+**Gate D2:** differences reviewed; each unexplained difference added to the plan.
+
 ### Phase E — PLAN
 Produce a concrete patch plan before editing:
 

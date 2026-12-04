@@ -35,6 +35,9 @@ A port is done only when all of these are true:
 │   ├── UNIVERSAL_PORTING_GUIDE.md  # end-to-end workflow overview
 │   ├── DEVICE_PROFILE.md           # ruan/dizi hardware/partition truth
 │   ├── DONOR_COMPATIBILITY.md      # score any OEM ROM before porting
+│   ├── SECURITY_AND_SANITIZATION.md # public-repo safety rules
+│   ├── KNOWN_FIXES_RUAN.md         # sanitized ruan/dizi fix patterns
+│   ├── RUAN_CASE_STUDY.md          # sanitized real bring-up case study
 │   ├── EXTRACTION_AND_TREES.md     # donor extraction, tree assembly
 │   ├── IMAGE_PACKAGING.md          # EROFS, super, boot, AVB, hashes
 │   ├── FLASHING_AND_RECOVERY.md    # fastboot/fastbootd/OrangeFox safety
@@ -92,6 +95,8 @@ An AI agent using this repo must:
 8. [`docs/SUBSYSTEM_BRINGUP.md`](docs/SUBSYSTEM_BRINGUP.md)
 9. [`docs/VALIDATION_MATRIX.md`](docs/VALIDATION_MATRIX.md)
 10. [`docs/CHECKLIST.md`](docs/CHECKLIST.md)
+
+Also read: [`docs/SECURITY_AND_SANITIZATION.md`](docs/SECURITY_AND_SANITIZATION.md), [`docs/KNOWN_FIXES_RUAN.md`](docs/KNOWN_FIXES_RUAN.md), [`docs/RUAN_CASE_STUDY.md`](docs/RUAN_CASE_STUDY.md).
 
 ## Safety
 

@@ -20,6 +20,32 @@ attrs, first_extent_index, num_extents, group_index = struct.unpack('<IIII', pda
 ```
 Omitting `attributes` shifts all following fields by 4 bytes.
 
+### Super metadata written at offset 0 (bootloop at logo)
+**Symptom:** super flashes fine but the device loops at the logo. `lpdump` on the host looks correct.
+**Cause:** the host `lpmake` wrote the metadata area starting at offset 0:
+`gDla` geometry at `0x0`, `0PLA` metadata at `0x1000`.
+The bootloader/init reads the geometry at `0x1000`, so it finds nothing.
+**Correct layout (stock and bootable images):**
+- `0x0000` reserved page (4096 zero bytes)
+- `0x1000` primary `LpMetadataGeometry`
+- `0x2000` backup `LpMetadataGeometry`
+- `0x3000` first metadata slot (`metadata_max_size` each; 3 primary + 3 backup for slot count 3)
+
+**Verify before flashing:**
+```sh
+simg2img super.img super.raw
+python3 - super.raw <<'PY'
+import sys
+d=open(sys.argv[1],'rb').read(65536)
+print([hex(i) for i in range(65536) if d.startswith(b'gDla',i)])
+print([hex(i) for i in range(65536) if d.startswith(b'0PLA',i)])
+PY
+# expect gDla at 0x1000,0x2000 and 0PLA at 0x3000,0x13000,...
+```
+**Fix:** re-place the metadata at those offsets after `lpmake` (copy the geometry and each metadata slot), or use a liblp whose `LP_PARTITION_RESERVED_BYTES` matches the device. Also keep `--virtual-ab` when the stock image carries the `virtual_ab_device` header flag.
+
+Do not trust a local `lpdump` alone: if the local liblp uses the same wrong offset as `lpmake`, the check passes while the device still cannot boot.
+
 ### 6.6 kernel with stock 5.10 vendor modules
 **Symptom if done wrong:** black screen, Wi-Fi missing, or vendor init hangs waiting for modules.
 **Cause:** the 6.6 kernel does not use the stock 5.10 `vendor_dlkm` modules, but vendor init still loads them and waits. Wi-Fi also starts only when vendor init reaches the `qca_cld3_qca6750.ko` load.
@@ -40,6 +66,15 @@ confirm boot actually stops.
 **Cause:** recovery mapper created duplicate slot suffix mappings; unmap failed.
 **Fix:** do not depend on recovery unmap for formatting. Use direct `make_f2fs` on userdata block from a trusted root shell/recovery environment.
 
+**ruan notes:** the error only affects OrangeFox's own mount/wipe menu. Flashing and booting are unaffected because the kernel reads the super metadata directly. From the OFox terminal:
+
+```sh
+mke2fs -t ext4 -F /dev/block/bootdevice/by-name/metadata
+make_f2fs -f /dev/block/bootdevice/by-name/userdata
+```
+
+In fastbootd, `fastboot -w` can also fail with `Partition doesn't exist` when that fastbootd build does not expose `userdata`. Erase/format from bootloader fastboot or recovery instead.
+
 ## Data / storage
 
 ### Bootloop after userdata format
@@ -47,6 +82,17 @@ confirm boot actually stops.
 **Fix:** never use `fastboot -w`. Format with:
 ```sh
 make_f2fs -f -g android -O encrypt,extra_attr,project_quota,quota,casefold -C utf8 /dev/block/by-name/userdata
+```
+
+**Metadata must be formatted too.** Erasing `metadata` (e.g. `fastboot erase metadata`) leaves it raw; early init mounts `/metadata` as ext4 and the boot loops at the logo. dmesg in recovery shows:
+```
+EXT4-fs (sda9): VFS: Can't find ext4 filesystem
+F2FS-fs (sda21): Magic Mismatch, valid(0xf2f52010) - read(0x0)
+```
+Format both before booting:
+```sh
+mke2fs -t ext4 -F /dev/block/bootdevice/by-name/metadata
+make_f2fs -f /dev/block/bootdevice/by-name/userdata
 ```
 
 ### `/sdcard` missing (boot completes)
@@ -92,9 +138,65 @@ Modified images may require vbmeta verification disabled per package instruction
 - restart launcher
 - verify grid/cell sizes
 
+### AOD black flash and lock delay
+**Symptom:** after locking, a black screen flashes for a moment before the display turns off (~1.7 s total).
+**Cause:** `doze_always_on=1` starts doze/AOD while the Oplus AOD switch (`Setting_AodEnable`) is 0, so SystemUI shows a black AOD layout and tears it down immediately.
+**Fix:** keep the settings consistent. Without AOD:
+```sh
+settings put secure doze_always_on 0
+settings put secure Setting_AodEnable 0
+settings put secure Setting_AodSwitchEnable 0
+```
+Locking then goes straight `BRIGHT -> OFF` (~100-160 ms; verify in logcat `DisplayPowerController ... policy:BRIGHT->OFF`). With AOD wanted, enable both Oplus keys instead. `com.oplus.aod` can be disabled when AOD is not wanted.
+
+### Color mode / saturation
+Oplus color mode is controlled by two settings keys managed by the Settings app:
+`secure oplus_customize_color_mode` (enum) and `system display_color_mode` (render intent).
+The display HAL only advertises color modes `[0, 7, 9]`; "vivid"/"AMOLED" are Oplus
+settings levels, not HAL modes. Extra saturation is a read-only-at-startup prop:
+```sh
+# vendor/build.prop (baked)
+persist.sys.sf.color_saturation=1.15
+# forced every boot because Settings rewrites the keys
+settings put secure oplus_customize_color_mode 0    # VIVID
+settings put system display_color_mode 256          # VIVID render intent
+```
+Do not set `6`/`259` for vivid; those are COLORFUL_TWO and get normalized back to natural.
+
+**Vivid mode (the setting that actually sticks):** `oplus_customize_color_mode` enum from
+Settings (`ColorModeFragment`): `0` VIVID, `1` SOFT, `2` ADAPTIVE, `3` CINEMA,
+`4` COLORFUL, `6` COLORFUL_TWO, `9` CUSTOM. The matching render intent for
+`display_color_mode` is VIVID `256`, SOFT `257`, COLORFUL/AMOLED `259`.
+Do not treat `0` as "unset": it is VIVID. Settings rewrites both keys at boot, so force
+`oplus_customize_color_mode=0` and `display_color_mode=256` every boot if vivid is the
+wanted default; setting `6`/`259` gets normalized and colors revert to natural.
+
 ### Rounded corners doubled
-**Cause:** software corner radius not matched to panel.
-**Fix:** ship/enable a corner overlay with correct radius.
+**Symptom:** app windows, the launcher and SystemUI draw a software rounded corner that does
+not follow the panel, leaving a dark wedge/step inside the bezel corner (most visible while an
+app opens or closes, and in fullscreen apps).
+
+**Cause:** the display corner radius is a *framework* resource, not a launcher one.
+`framework-res` ships `dimen/rounded_corner_radius` (plus `_top`/`_bottom`) as `0dp`;
+WindowManager clips every window with it and SystemUI draws its `ScreenDecorOverlay` masks with
+it. A port inherits the donor's framework resource overlay from `/my_product/overlay`
+(`android_framework_res_overlay.display.product.<id>.apk`, target `android`, priority 700),
+which carries the donor panel radius (76 px on the OnePlus Pad 2 donor). ruan's panel corners
+are effectively square, so that radius draws a second, larger curve inside the bezel.
+
+Do not look for the fix in the launcher overlay: its `*_corner_radius` dimens are widget-level
+only (`color_menu_option_corner`, `coui_bottom_sheet_bg_*_corner_radius`).
+
+**Fix (ROM level, no root module):**
+- build a static RRO targeting `android` with a priority above the donor overlay (9999)
+- set `rounded_corner_radius`, `rounded_corner_radius_top`, `rounded_corner_radius_bottom` to
+  `0px`, and `rounded_corner_content_padding` to `25px`
+- place it in `/my_product/overlay/` (same partition as the donor overlay) and flash a rebuilt super
+- verify with `dumpsys overlay` that it is enabled and applied
+
+**Anti-pattern:** copying the donor radius "because the donor looks fine" — that value belongs
+to the donor panel, not the target panel. Setting it to 0 lets the physical panel do the only
+rounding, which is what the target shipped with.
 
 ## Input / lockscreen
 
@@ -105,9 +207,20 @@ Modified images may require vbmeta verification disabled per package instruction
 - sync PIN length settings/locksettings values used by keyguard
 - test 4-digit, 6-digit, and alphanumeric paths before release
 
+**ruan/Oplus 17 solution (no root daemon):**
+- `oplus-services.jar`, `LockSettingsServiceExtImpl.getLockPasswordMinLength`: NOP the `if-ne v2, v1` comparison so `OplusAuthCheck` stops rejecting SystemUI/Settings callers.
+- `persist.sys.ls.ui_type=1` in `build.prop` and boot defaults, so keyguard uses the dynamic 4/6-digit path.
+- SystemUI `classes3.dex`, `OplusKeyguardAbsKeyInputViewController.isAutoConfirmation` at offset `0x4208f4`: restore the stock field read so the Settings Quick Unlock switch can enable auto-confirm.
+- Keep the dex SHA-1/Adler-32 and ZIP CRC updated when byte-patching.
+
 ### Double-tap to sleep/wake
 **Cause:** OEM gesture keys split across `global/secure/system`; missing key defaults disable native gesture path.
 **Fix:** set required gesture keys consistently and avoid high-latency shell polling hacks.
+
+**ruan notes:**
+- The NVT touch driver arms gestures through a synthetic input event (`type=0 code=1 value=5`) written to the touch event node; the vendor `dt2w_daemon` re-arms it in a loop. A 1 s loop caused constant `nvt_gesture_switch` spam and suspend aborts, and DT2W kept working with the daemon stopped, so it is kept stopped at boot.
+- Touch idc sets `device.wake=0` and `touch.wake=0`, so the release event of a tap does not wake the device again right after DT2S.
+- `dt2w_service.sh` and `dt2s.sh` are no-op stubs and the legacy init service is `disabled`.
 
 ## Audio / calls
 
